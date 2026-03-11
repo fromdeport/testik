@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS2 Aim Trainer Elite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap');
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #121212;
+            background-image: radial-gradient(circle at 50% 0%, #2a2a2a 0%, #121212 70%);
+            color: #e0e0e0;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            max-width: 100%;
+            max-height: 80vh;
+            background: #1e1e1e;
+            border: 2px solid #333;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: none; /* Скрываем стандартный курсор для кастомного прицела */
+            border-radius: 6px;
+        }
+
+        .shake {
+            animation: shake 0.2s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+
+        .cs-button {
+            background: linear-gradient(180deg, #d48728 0%, #b86915 100%);
+            border: 1px solid #eba44a;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            transition: all 0.1s ease-in-out;
+        }
+        
+        .cs-button:hover {
+            background: linear-gradient(180deg, #eba44a 0%, #d48728 100%);
+            transform: scale(1.02);
+        }
+
+        .cs-button:active {
+            transform: scale(0.98);
+        }
+
+        .cs-panel {
+            background: rgba(30, 30, 30, 0.95);
+            border: 1px solid #444;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #d48728; border-radius: 4px; }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center">
+
+    <!-- Header / HUD -->
+    <div class="w-full max-w-[800px] flex justify-between items-end mb-4 px-2">
+        <div>
+            <h1 class="text-4xl font-bold text-orange-400 tracking-wider" style="text-shadow: 0 0 10px rgba(212, 135, 40, 0.5);">CS2 AIM PRO</h1>
+            <p class="text-gray-400 text-sm tracking-widest">TRAINING FACILITY</p>
+        </div>
+        
+        <div id="hud" class="hidden flex space-x-6 text-xl bg-gray-900 px-6 py-2 rounded-t-lg border border-b-0 border-gray-700">
+            <div class="flex flex-col items-center">
+                <span class="text-gray-400 text-xs">ВРЕМЯ</span>
+                <span id="hud-time" class="font-bold text-white">60</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <span class="text-gray-400 text-xs">СЧЕТ</span>
+                <span id="hud-score" class="font-bold text-orange-400">0</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <span class="text-gray-400 text-xs">КОМБО</span>
+                <span id="hud-combo" class="font-bold text-green-400">x1</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <span class="text-gray-400 text-xs">ТОЧНОСТЬ</span>
+                <span id="hud-acc" class="font-bold text-blue-400">100%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Area -->
+    <div id="game-container">
+        
+        <!-- Main Menu -->
+        <div id="main-menu" class="absolute inset-0 z-10 flex items-center justify-center cs-panel rounded-lg flex-col p-8">
+            <h2 class="text-3xl font-bold mb-8 text-white">НАСТРОЙКИ ТРЕНИРОВКИ</h2>
+            
+            <div class="grid grid-cols-2 gap-8 w-full max-w-lg mb-8">
+                <!-- Режим -->
+                <div>
+                    <h3 class="text-orange-400 mb-3 text-xl font-bold border-b border-gray-700 pb-1">РЕЖИМ</h3>
+                    <div class="space-y-2">
+                        <label class="flex items-center space-x-3 cursor-pointer group">
+                            <input type="radio" name="mode" value="gridshot" checked class="form-radio text-orange-500 bg-gray-800 border-gray-600 focus:ring-orange-500">
+                            <span class="text-gray-300 group-hover:text-white transition">Гридшот (Скорость)</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer group">
+                            <input type="radio" name="mode" value="flick" class="form-radio text-orange-500 bg-gray-800 border-gray-600 focus:ring-orange-500">
+                            <span class="text-gray-300 group-hover:text-white transition">Фликшоты (Реакция)</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer group">
+                            <input type="radio" name="mode" value="tracking" class="form-radio text-orange-500 bg-gray-800 border-gray-600 focus:ring-orange-500">
+                            <span class="text-gray-300 group-hover:text-white transition">Трекинг (Удержание)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Сложность -->
+                <div>
+                    <h3 class="text-orange-400 mb-3 text-xl font-bold border-b border-gray-700 pb-1">СЛОЖНОСТЬ</h3>
+                    <div class="space-y-2">
+                        <label class="flex items-center space-x-3 cursor-pointer group">
+                            <input type="radio" name="difficulty" value="easy" class="form-radio text-orange-500 bg-gray-800 border-gray-600 focus:ring-orange-500">
+                            <span class="text-gray-300 group-hover:text-white transition">Новичок (Сильвер)</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer group">
+                            <input type="radio" name="difficulty" value="medium" checked class="form-radio text-orange-500 bg-gray-800 border-gray-600 focus:ring-orange-500">
+                            <span class="text-gray-300 group-hover:text-white transition">Опытный (Калаш)</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer group">
+                            <input type="radio" name="difficulty" value="hard" class="form-radio text-orange-500 bg-gray-800 border-gray-600 focus:ring-orange-500">
+                            <span class="text-gray-300 group-hover:text-white transition">Глобал (Киберспорт)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <button id="start-btn" class="cs-button px-12 py-3 text-2xl font-bold rounded shadow-lg uppercase tracking-wider w-full max-w-lg">
+                Начать тренировку
+            </button>
+        </div>
+
+        <!-- Post Game Results -->
+        <div id="results-menu" class="absolute inset-0 z-10 flex items-center justify-center cs-panel rounded-lg flex-col p-8 hidden">
+            <h2 class="text-4xl font-bold mb-2 text-orange-400">ТРЕНИРОВКА ЗАВЕРШЕНА</h2>
+            <p id="result-mode" class="text-gray-400 mb-8 tracking-widest uppercase">РЕЖИМ - СЛОЖНОСТЬ</p>
+            
+            <div class="grid grid-cols-2 gap-6 w-full max-w-md mb-8">
+                <div class="bg-gray-800 p-4 rounded text-center border border-gray-700">
+                    <p class="text-gray-400 text-sm">ИТОГОВЫЙ СЧЕТ</p>
+                    <p id="res-score" class="text-3xl font-bold text-white">0</p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded text-center border border-gray-700">
+                    <p class="text-gray-400 text-sm">ТОЧНОСТЬ</p>
+                    <p id="res-acc" class="text-3xl font-bold text-blue-400">0%</p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded text-center border border-gray-700">
+                    <p class="text-gray-400 text-sm">МАКС. КОМБО</p>
+                    <p id="res-combo" class="text-3xl font-bold text-green-400">x0</p>
+                </div>
+                <div class="bg-gray-800 p-4 rounded text-center border border-gray-700">
+                    <p class="text-gray-400 text-sm">ЦЕЛЕЙ ПОРАЖЕНО</p>
+                    <p id="res-hits" class="text-3xl font-bold text-purple-400">0</p>
+                </div>
+            </div>
+
+            <button id="restart-btn" class="cs-button px-12 py-3 text-xl font-bold rounded shadow-lg uppercase tracking-wider">
+                В главное меню
+            </button>
+        </div>
+
+        <!-- Canvas -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <!-- Footer -->
+    <div class="mt-4 text-gray-600 text-sm">
+        Используйте Левую Кнопку Мыши для стрельбы. В режиме Трекинг удерживайте ЛКМ на цели.
+    </div>
+
+    <script>
+        // --- Настройки и Глобальные переменные ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('game-container');
+
+        // UI Элементы
+        const mainMenu = document.getElementById('main-menu');
+        const resultsMenu = document.getElementById('results-menu');
+        const hud = document.getElementById('hud');
+        
+        // HUD Элементы
+        const uiTime = document.getElementById('hud-time');
+        const uiScore = document.getElementById('hud-score');
+        const uiCombo = document.getElementById('hud-combo');
+        const uiAcc = document.getElementById('hud-acc');
+
+        // Состояние игры
+        let gameState = 'menu'; // menu, playing, results
+        let animationId;
+        let gameTimer;
+        
+        // Статистика сессии
+        let score = 0;
+        let hits = 0;
+        let clicks = 0;
+        let combo = 1;
+        let maxCombo = 1;
+        let timeLeft = 60;
+        
+        // Настройки текущего режима
+        let currentMode = 'gridshot';
+        let currentDifficulty = 'medium';
+        
+        // Игровые объекты
+        let targets = [];
+        let particles = [];
+        let hitMarkers = [];
+        let floatingTexts = [];
+
+        // Мышь и Прицел
+        let mouseX = canvas.width / 2;
+        let mouseY = canvas.height / 2;
+        let isMouseDown = false;
+        let isHoveringTarget = false;
+
+        // Звуковой контекст
+        let audioCtx;
+
+        // Конфигурация сложностей
+        const diffConfig = {
+            easy: { radius: 35, lifeTime: 2000, speed: 1.5, points: 50 },
+            medium: { radius: 22, lifeTime: 1200, speed: 3.0, points: 100 },
+            hard: { radius: 12, lifeTime: 700, speed: 5.0, points: 200 }
+        };
+
+        // Сетка для Gridshot
+        const gridCols = 5;
+        const gridRows = 4;
+        const cellW = canvas.width / gridCols;
+        const cellH = canvas.height / gridRows;
+
+        // Инициализация аудио (вызывается при клике на старт)
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Синтезатор звука попадания (Headshot-подобный клик)
+        function playHitSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.05);
+            
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // Синтезатор звука промаха (Глухой удар)
+        function playMissSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.1);
+            
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // Эффект тряски экрана
+        function shakeScreen() {
+            container.classList.remove('shake');
+            void container.offsetWidth; // trigger reflow
+            container.classList.add('shake');
+        }
+
+        // --- Классы игровых объектов ---
+
+        class Target {
+            constructor(x, y, type = 'normal') {
+                this.cfg = diffConfig[currentDifficulty];
+                this.x = x;
+                this.y = y;
+                this.radius = this.cfg.radius;
+                this.maxRadius = this.cfg.radius;
+                this.color = '#ff4655'; // Цвет Valorant/CS хедшота
+                this.type = type; // 'grid', 'flick', 'track'
+                
+                this.createdAt = Date.now();
+                this.lifeTime = this.cfg.lifeTime;
+                
+                // Для трекинга
+                this.dx = (Math.random() - 0.5) * this.cfg.speed * 2;
+                this.dy = (Math.random() - 0.5) * this.cfg.speed * 2;
+                
+                // Эффект появления
+                this.spawnScale = 0;
+            }
+
+            update() {
+                // Анимация появления
+                if (this.spawnScale < 1) {
+                    this.spawnScale += 0.1;
+                }
+
+                if (this.type === 'flick') {
+                    // Уменьшение размера со временем
+                    const age = Date.now() - this.createdAt;
+                    if (age > this.lifeTime) {
+                        return false; // Мишень умирает
+                    }
+                    // Пульсация или уменьшение
+                    const ratio = 1 - (age / this.lifeTime);
+                    this.radius = Math.max(0, this.maxRadius * ratio + 5);
+                }
+
+                if (this.type === 'track') {
+                    // Движение и отскок от стен
+                    this.x += this.dx;
+                    this.y += this.dy;
+
+                    if (this.x - this.radius < 0 || this.x + this.radius > canvas.width) {
+                        this.dx *= -1;
+                        this.x = Math.max(this.radius, Math.min(this.x, canvas.width - this.radius));
+                    }
+                    if (this.y - this.radius < 0 || this.y + this.radius > canvas.height) {
+                        this.dy *= -1;
+                        this.y = Math.max(this.radius, Math.min(this.y, canvas.height - this.radius));
+                    }
+
+                    // Случайное изменение направления иногда
+                    if (Math.random() < 0.02) {
+                        this.dx += (Math.random() - 0.5) * 2;
+                        this.dy += (Math.random() - 0.5) * 2;
+                        // Ограничение скорости
+                        const speed = Math.hypot(this.dx, this.dy);
+                        if(speed > this.cfg.speed * 1.5) {
+                            this.dx = (this.dx / speed) * this.cfg.speed;
+                            this.dy = (this.dy / speed) * this.cfg.speed;
+                        }
+                    }
+                }
+
+                return true; // Жива
+            }
+
+            draw(ctx) {
+                const currentRadius = this.radius * Math.min(1, this.spawnScale);
+                if (currentRadius <= 0) return;
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentRadius, 0, Math.PI * 2);
+                
+                // Градиентная заливка мишени
+                const grad = ctx.createRadialGradient(this.x, this.y, currentRadius * 0.2, this.x, this.y, currentRadius);
+                grad.addColorStop(0, '#ff8a8a');
+                grad.addColorStop(0.7, this.color);
+                grad.addColorStop(1, '#8b0000');
+
+                ctx.fillStyle = grad;
+                ctx.fill();
+                
+                // Внутреннее кольцо
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, currentRadius * 0.5, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Точка в центре
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+            }
+        }
+
+        class FloatingText {
+            constructor(x, y, text, color) {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.color = color;
+                this.life = 1.0;
+                this.dy = -1;
+            }
+            update() {
+                this.y += this.dy;
+                this.life -= 0.03;
+                return this.life > 0;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.font = 'bold 20px Rajdhani';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class HitMarker {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.life = 1.0;
+                this.size = 10;
+            }
+            update() {
+                this.life -= 0.05;
+                this.size += 0.5;
+                return this.life > 0;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x - this.size, this.y - this.size);
+                ctx.lineTo(this.x + this.size, this.y + this.size);
+                ctx.moveTo(this.x + this.size, this.y - this.size);
+                ctx.lineTo(this.x - this.size, this.y + this.size);
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 4 + 2;
+                this.dx = (Math.random() - 0.5) * 8;
+                this.dy = (Math.random() - 0.5) * 8;
+                this.life = 1.0;
+            }
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+                this.life -= 0.04;
+                this.size *= 0.95;
+                return this.life > 0;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // --- Игровая логика ---
+
+        function spawnTarget() {
+            if (currentMode === 'gridshot') {
+                // Ищем свободную ячейку
+                let freeCells = [];
+                for(let r=0; r<gridRows; r++) {
+                    for(let c=0; c<gridCols; c++) {
+                        // Проверяем, есть ли тут мишень
+                        const cx = c * cellW + cellW/2;
+                        const cy = r * cellH + cellH/2;
+                        let occupied = targets.some(t => Math.hypot(t.x - cx, t.y - cy) < 10);
+                        if (!occupied) freeCells.push({x: cx, y: cy});
+                    }
+                }
+                if (freeCells.length > 0) {
+                    const cell = freeCells[Math.floor(Math.random() * freeCells.length)];
+                    targets.push(new Target(cell.x, cell.y, 'grid'));
+                }
+            } 
+            else if (currentMode === 'flick') {
+                const padding = 50;
+                const x = padding + Math.random() * (canvas.width - padding*2);
+                const y = padding + Math.random() * (canvas.height - padding*2);
+                targets.push(new Target(x, y, 'flick'));
+            }
+            else if (currentMode === 'tracking') {
+                if (targets.length === 0) {
+                    const x = canvas.width / 2;
+                    const y = canvas.height / 2;
+                    targets.push(new Target(x, y, 'track'));
+                }
+            }
+        }
+
+        function createExplosion(x, y) {
+            for(let i=0; i<15; i++) {
+                particles.push(new Particle(x, y, '#ff4655'));
+                particles.push(new Particle(x, y, '#ffa500'));
+            }
+            hitMarkers.push(new HitMarker(x, y));
+        }
+
+        function updateHUD() {
+            uiScore.innerText = score;
+            uiCombo.innerText = `x${combo}`;
+            const acc = clicks === 0 ? 100 : Math.round((hits / clicks) * 100);
+            uiAcc.innerText = `${acc}%`;
+            
+            // Цвета комбо
+            if(combo > 10) uiCombo.className = 'font-bold text-red-400';
+            else if (combo > 5) uiCombo.className = 'font-bold text-yellow-400';
+            else uiCombo.className = 'font-bold text-green-400';
+        }
+
+        function drawCrosshair() {
+            const size = 8;
+            const gap = 4;
+            const thickness = 2;
+            
+            ctx.fillStyle = isHoveringTarget ? '#ff0000' : '#00ff00';
+            ctx.shadowBlur = 4;
+            ctx.shadowColor = '#000';
+
+            // Лево
+            ctx.fillRect(mouseX - size - gap, mouseY - thickness/2, size, thickness);
+            // Право
+            ctx.fillRect(mouseX + gap, mouseY - thickness/2, size, thickness);
+            // Верх
+            ctx.fillRect(mouseX - thickness/2, mouseY - size - gap, thickness, size);
+            // Низ
+            ctx.fillRect(mouseX - thickness/2, mouseY + gap, thickness, size);
+            
+            // Центральная точка
+            ctx.fillRect(mouseX - thickness/2, mouseY - thickness/2, thickness, thickness);
+
+            ctx.shadowBlur = 0; // Сброс
+        }
+
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+
+            // Очистка экрана
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Отрисовка фона-сетки для красоты
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
+            for(let i=0; i<canvas.width; i+=50) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+            for(let i=0; i<canvas.height; i+=50) {
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+            }
+
+            isHoveringTarget = false;
+
+            // Обновление и отрисовка мишеней
+            for (let i = targets.length - 1; i >= 0; i--) {
+                const t = targets[i];
+                
+                // Проверка наведения для прицела
+                if (Math.hypot(mouseX - t.x, mouseY - t.y) <= t.radius) {
+                    isHoveringTarget = true;
+                }
+
+                // Логика трекинга
+                if (currentMode === 'tracking' && isMouseDown && isHoveringTarget) {
+                    score += Math.floor(1 * combo);
+                    if(score % 10 === 0) hits++; // для симуляции попаданий
+                    updateHUD();
+                }
+
+                const alive = t.update();
+                if (alive) {
+                    t.draw(ctx);
+                } else {
+                    // Мишень исчезла (только для flick режима)
+                    targets.splice(i, 1);
+                    combo = 1;
+                    shakeScreen();
+                    floatingTexts.push(new FloatingText(t.x, t.y, "MISS", "#ff0000"));
+                    updateHUD();
+                    spawnTarget();
+                }
+            }
+
+            // Рандомный спавн для Flick если нет мишеней
+            if (currentMode === 'flick' && targets.length === 0 && Math.random() < 0.05) {
+                spawnTarget();
+            }
+
+            // Обновление частиц
+            for(let i = particles.length - 1; i >= 0; i--) {
+                if(particles[i].update()) particles[i].draw(ctx);
+                else particles.splice(i, 1);
+            }
+            
+            // Обновление хитмаркеров
+            for(let i = hitMarkers.length - 1; i >= 0; i--) {
+                if(hitMarkers[i].update()) hitMarkers[i].draw(ctx);
+                else hitMarkers.splice(i, 1);
+            }
+
+            // Обновление текста
+            for(let i = floatingTexts.length - 1; i >= 0; i--) {
+                if(floatingTexts[i].update()) floatingTexts[i].draw(ctx);
+                else floatingTexts.splice(i, 1);
+            }
+
+            // Отрисовка прицела (поверх всего)
+            drawCrosshair();
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- Управление ---
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'playing') return;
+            isMouseDown = true;
+
+            if (currentMode === 'tracking') return; // В трекинге клики не убивают
+
+            clicks++;
+            let hit = false;
+
+            for (let i = targets.length - 1; i >= 0; i--) {
+                const t = targets[i];
+                const dist = Math.hypot(mouseX - t.x, mouseY - t.y);
+                
+                if (dist <= t.radius) {
+                    // Попадание!
+                    hit = true;
+                    hits++;
+                    
+                    const pointsGained = t.cfg.points * combo;
+                    score += pointsGained;
+                    combo++;
+                    if (combo > maxCombo) maxCombo = combo;
+                    
+                    createExplosion(t.x, t.y);
+                    floatingTexts.push(new FloatingText(t.x, t.y, `+${pointsGained}`, "#00ff00"));
+                    playHitSound();
+
+                    targets.splice(i, 1);
+                    
+                    if (currentMode === 'gridshot') {
+                        spawnTarget();
+                    } else if (currentMode === 'flick') {
+                        // Спавним новую через случайную задержку
+                        setTimeout(spawnTarget, Math.random() * 400 + 200);
+                    }
+                    
+                    break; // Пробиваем только одну мишень
+                }
+            }
+
+            if (!hit) {
+                // Промах
+                combo = 1;
+                shakeScreen();
+                playMissSound();
+            }
+            
+            updateHUD();
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        // --- Жизненный цикл игры ---
+
+        function startGame() {
+            // Читаем настройки
+            currentMode = document.querySelector('input[name="mode"]:checked').value;
+            currentDifficulty = document.querySelector('input[name="difficulty"]:checked').value;
+
+            initAudio();
+
+            // Сброс статистики
+            score = 0;
+            hits = 0;
+            clicks = 0;
+            combo = 1;
+            maxCombo = 1;
+            timeLeft = 60;
+            targets = [];
+            particles = [];
+            hitMarkers = [];
+            floatingTexts = [];
+
+            // UI переходы
+            mainMenu.classList.add('hidden');
+            resultsMenu.classList.add('hidden');
+            hud.classList.remove('hidden');
+            uiTime.innerText = timeLeft;
+            updateHUD();
+
+            gameState = 'playing';
+
+            // Инициализация мишеней
+            if (currentMode === 'gridshot') {
+                for(let i=0; i<3; i++) spawnTarget();
+            } else if (currentMode === 'flick') {
+                spawnTarget();
+            } else if (currentMode === 'tracking') {
+                spawnTarget();
+            }
+
+            // Таймер
+            clearInterval(gameTimer);
+            gameTimer = setInterval(() => {
+                timeLeft--;
+                uiTime.innerText = timeLeft;
+                
+                // Цвет таймера
+                if(timeLeft <= 10) uiTime.className = 'font-bold text-red-500 animate-pulse';
+                else uiTime.className = 'font-bold text-white';
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function endGame() {
+            gameState = 'results';
+            clearInterval(gameTimer);
+            cancelAnimationFrame(animationId);
+
+            hud.classList.add('hidden');
+            resultsMenu.classList.remove('hidden');
+
+            // Заполнение итогов
+            const modeNames = { 'gridshot': 'Гридшот', 'flick': 'Фликшоты', 'tracking': 'Трекинг' };
+            const diffNames = { 'easy': 'Новичок', 'medium': 'Опытный', 'hard': 'Глобал' };
+            
+            document.getElementById('result-mode').innerText = `${modeNames[currentMode]} - ${diffNames[currentDifficulty]}`;
+            document.getElementById('res-score').innerText = score;
+            
+            const acc = clicks === 0 ? 100 : Math.round((hits / clicks) * 100);
+            document.getElementById('res-acc').innerText = currentMode === 'tracking' ? '-' : `${acc}%`;
+            document.getElementById('res-combo').innerText = `x${maxCombo}`;
+            document.getElementById('res-hits').innerText = currentMode === 'tracking' ? Math.floor(score/10) : hits;
+        }
+
+        // Бинды кнопок
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            resultsMenu.classList.add('hidden');
+            mainMenu.classList.remove('hidden');
+            gameState = 'menu';
+        });
+
+    </script>
+</body>
+</html>
